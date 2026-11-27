@@ -1,10 +1,17 @@
 from radarr_client import radarr_client
 from plexapi.myplex import PlexServer, NotFound
+import os
 import ssl
-from retroyaml.yamlConf import yamlConf
 
-CONFIG_FILE = 'config.yaml'
 RATING_CUTOFF = 7.0
+# DRY_RUN=1 lists what would be removed and changes nothing.
+DRY_RUN = os.environ.get('DRY_RUN', '').lower() in ('1', 'true', 'yes')
+
+def env(name, default=None):
+    value = os.environ.get(name, default)
+    if not value:
+        raise SystemExit(f'missing required environment variable {name}')
+    return value
 
 def patch_ssl():
     ssl.match_hostname = lambda cert, hostname: True
@@ -19,6 +26,12 @@ def remove_watched_movies(plex:PlexServer, radarr:radarr_client):
             lambda x: x.isWatched and ( x.userRating == None or x.userRating < RATING_CUTOFF ), plex_movies
         )
     )
+
+    if DRY_RUN:
+        print(f'dry run: would remove {len(watched_movies)} movies')
+        for watched_movie in watched_movies:
+            print(f'  {watched_movie.title} ({watched_movie.year}) rating: {watched_movie.userRating}')
+        return
 
     for watched_movie in watched_movies:
 
@@ -42,21 +55,20 @@ def remove_watched_movies(plex:PlexServer, radarr:radarr_client):
         
 
 def main():
-    # Load config
-    config = yamlConf(CONFIG_FILE)
-    
     # Patch SSL
     patch_ssl()
 
-    # Clients
-    radarr = radarr_client(config.radarr.ip,
-                           config.radarr.port,
-                           config.radarr.api_path, 
-                           config.radarr.api_key)
-    plex = PlexServer(config.plex.base_url, config.plex.token)
+    # Clients (configured through environment variables)
+    radarr = radarr_client(env('RADARR_IP'),
+                           env('RADARR_PORT', '7878'),
+                           env('RADARR_API_PATH', '/api/v3'),
+                           env('RADARR_API_KEY'))
+    plex = PlexServer(env('PLEX_BASE_URL'), env('PLEX_TOKEN'))
 
     # Trim
     remove_watched_movies(plex, radarr)
+    if DRY_RUN:
+        return
     radarr.remove_deleted_movies_from_queue()
     radarr.search_for_missing_movies()
     
