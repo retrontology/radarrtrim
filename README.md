@@ -21,23 +21,6 @@ Configuration comes from environment variables:
 - `RADARR_API_PATH`: optional, defaults to `/api/v3`
 - `DRY_RUN`: optional, set to `1` to list what would be removed without removing anything
 
-### systemd (optional)
-If you want to run this on a daily schedule, you'll need to:
-1. Edit `radarrtrim.service` in the `systemd` directory and change `ExecStart` to point to the location of the script and the `User` and `Group` to the user and group you want to run the script with.
-2. Copy the `radarrtrim.timer` and `radarrtrim.service` files from the `systemd` directory to `/etc/systemd/system/`
-3. Reload the systemd daemons with:
-   ```
-   sudo systemctl daemon-reload
-   ```
-4. Enable the service:
-   ```
-   sudo systemctl enable radarrtrim
-   ```
-5. Run the service:
-   ```
-   sudo systemctl start radarrtrim
-   ```
-
 ## Usage
 Run it with the following command:
 ```
